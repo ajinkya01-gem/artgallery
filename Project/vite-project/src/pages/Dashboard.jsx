@@ -1,186 +1,270 @@
-import { useState, useEffect } from "react";
-import axios from 'axios';
+import { useState, useEffect, useContext } from "react";
+import { Link, Navigate } from "react-router-dom";
 import Header from "./components/Header";
-import { Link, Navigate } from 'react-router-dom';
 import ActivityCard from "./components/Activites/ActivityCard";
+import { UserContext } from "./components/UserContext";
+import api, { getStoredUser } from "../api";
 
 export default function Dashboard() {
-    const user = JSON.parse(localStorage.getItem('user'));
-    console.log(user);
-    if (!user) {
-        return <Navigate to={'/error'} />;
+  const { user: ctxUser, setUser: updateContextUser } = useContext(UserContext);
+  const user = ctxUser || getStoredUser();
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [profilePicture, setProfilePicture] = useState(user?.profilePicture || "");
+  const [profileBanner, setProfileBanner] = useState(user?.profileBanner || "");
+  const [profileBio, setProfileBio] = useState(user?.profileBio || "");
+  const [firstName, setFirstName] = useState(user?.fname || "");
+  const [lastName, setLastName] = useState(user?.lname || "");
+  const [phoneNumber, setPhoneNumber] = useState(user?.phoneNumber || "");
+  const [location, setLocation] = useState(user?.location || "");
+  const [saveStatus, setSaveStatus] = useState("");
+
+  const [userActivities, setUserActivities] = useState([]);
+  const [bookings, setBookings] = useState({ activityBookings: [], venueBookings: [] });
+  const [bookmarks, setBookmarks] = useState([]);
+
+  const loadDashboardData = async (uid) => {
+    try {
+      const [actRes, bookRes, bmRes] = await Promise.all([
+        api.get(`/useractivites/${uid}`),
+        api.get("/my-bookings").catch(() => ({ data: { activityBookings: [], venueBookings: [] } })),
+        api.get("/bookmarks").catch(() => ({ data: [] })),
+      ]);
+      setUserActivities(actRes.data || []);
+      setBookings(bookRes.data || { activityBookings: [], venueBookings: [] });
+      setBookmarks(bmRes.data || []);
+    } catch (err) {
+      console.error("Error loading dashboard:", err);
     }
+  };
 
-    const [modalOpen, setModalOpen] = useState(false);
-    const [profilePicture, setProfilePicture] = useState(user.profilePicture);
-    const [profileBanner, setProfileBanner] = useState(user.profileBanner);
-    const [firstName, setFirstName] = useState(user.fname);
-    const [lastName, setLastName] = useState(user.lname);
-    const [phoneNumber, setPhoneNumber] = useState(user?.phoneNumber);
-    const [location, setLocation] = useState(user?.location);
-    const [searchResult, setSearchResult] = useState([]);
-    const [key, setKey] = useState("");
-    const [showActivites, setShowActivites] = useState(false);
-    const [userActivites, setUserActivites] = useState([]);
+  useEffect(() => {
+    if (user?._id) {
+      loadDashboardData(user._id);
+    }
+  }, [user?._id]);
 
-    useEffect(() => {
-        const search = async () => {
-            try {
-                if (!key.trim()) {
-                    setSearchResult([]);
-                    return;
-                }
-                const res = await axios.get('http://localhost:5001/Dashboard', { params: { key: key, limit: 5 } });
-                setSearchResult(res.data.data);
-                console.log(res);
-            } catch (error) {
-                console.log(error);
-            }
-        };
-        search();
-    }, [key]);
- 
-    const handleOpenModal = () => {
-        setModalOpen(true);
-    };
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
 
-    const handleShowActivites = () => {
-        if (user) {
-            axios
-            .get(`http://localhost:5001/useractivites/${user._id}`)
-            .then((response) => {
-                setUserActivites(response.data);
-            })
-            .catch((error) => {
-                console.error('Error fetching user venues:', error);
-            });
-        }
+  const handleSaveChanges = async (e) => {
+    e.preventDefault();
+    setSaveStatus("");
+    try {
+      const res = await api.put(`/user/${user._id}`, {
+        profilePicture,
+        profileBanner,
+        profileBio,
+        fname: firstName,
+        lname: lastName,
+        phoneNumber: phoneNumber ? Number(phoneNumber) : undefined,
+        location,
+      });
+      if (res.data?.user) {
+        updateContextUser(res.data.user);
+      }
+      setModalOpen(false);
+      setSaveStatus("Profile updated.");
+    } catch (err) {
+      setSaveStatus(err?.response?.data?.error || "Failed to update profile.");
+    }
+  };
 
-        setShowActivites(true);
-    };
+  const handleCancelBooking = async (type, id) => {
+    try {
+      await api.delete(`/bookings/${type}/${id}`);
+      await loadDashboardData(user._id);
+    } catch (err) {
+      console.error("Cancel booking error:", err);
+    }
+  };
 
-    const handleCloseModal = () => {
-        setModalOpen(false);
-    };
-    const handleSaveChanges = async () => {
-        const updatedData = {
-            userId: user._id,
-            profilePicture: profilePicture,
-            profileBanner: profileBanner,
-            fname: firstName,
-            lname: lastName,
-            phoneNumber: phoneNumber,
-            location: location
-        };
-        const userId = user._id;
-        try {
-            const res = await axios.put(`http://localhost:5001/user/` + user._id, updatedData);
-            if (res.status === 200) {
-                const userRes = await axios.get("http://localhost:5001/user/" + userId);
-                if (userRes.status === 200) {
-                    localStorage.setItem("user", JSON.stringify(userRes.data));
-                    window.location.reload(true);
-                }
-            }
-            setModalOpen(false);
-        } catch (err) {
-            console.log(err);
-        }
-    };
- 
-    return (
-        <div>    
-            <Header />
-        <div>
-            <div className="padding">
+  const handleRemoveBookmark = async (id) => {
+    try {
+      await api.delete(`/bookmarks/${id}`);
+      setBookmarks((prev) => prev.filter((b) => b._id !== id));
+    } catch (err) {
+      console.error("Remove bookmark error:", err);
+    }
+  };
 
-                <div>
-                    <div className="card">
-                        <div className="card-body">
-                            <img className="profilepic" src={user?.profilePicture ? user.profilePicture : "./images/user.jpg"} alt="user"/>
-                            <img className="profileBanner" src={user?.profileBanner ? user.profileBanner : "https://d360wc4uc6n3i9.cloudfront.net/assets/images/hero-bkg-764e08457f41a9cdc00603bd399e6195.jpg"}></img>
-                            <div><br></br></div>
-                            <h3 className="profile">{user.fname} {user.lname}</h3>
-
-                            <p>Signed in as @{user.username}</p>
-
-                            <p className="profile">User</p>
- 
-                            <button onClick={handleOpenModal}>Edit Profile</button>
-
-                            <dialog className="editProfileDialog" open={modalOpen} id="modal" >
-                                <p><strong>Profile Picture: </strong><input type="text" defaultValue={user.profilePicture} id="profilePicInput" onChange={(e)=> setProfilePicture(e.target.value)}/></p>
-                                <p><strong>Profile Banner: </strong><input type="text" defaultValue={user.profileBanner} id="profilePicInput" onChange={(e)=> setProfileBanner(e.target.value)}/></p>
-                                <p><strong>First Name: </strong><input type="text" defaultValue={user.fname} id="firstNameInput" onChange={(e)=> setFirstName(e.target.value)}/></p>
-                                <p><strong>Last Name: </strong><input type="text" defaultValue={user.lname} id="lastNameInput" onChange={(e)=> setLastName(e.target.value)}/></p>
-                                <p><strong>Mobile Phone: </strong><input type="number" placeholder="Enter Phone Number" defaultValue={user?.phoneNumber} id="mobileInput" onChange={(e)=> setPhoneNumber(e.target.value)}/></p>
-                                <p><strong>Location: </strong><input type="text" placeholder="Enter Phone Location" defaultValue={user?.location} id="locationInput" onChange={(e)=> setLocation(e.target.value)}/></p>  
-                                <button onClick={handleSaveChanges}>Save</button>
-                                <button onClick={handleCloseModal}>Cancel</button>
-                            </dialog>
-                        </div>
-                    </div>
-                </div>
+  return (
+    <div className="page-shell">
+      <Header />
+      <div className="dashboard-container">
+        <div className="profile-hero-card">
+          <img
+            className="profile-banner-img"
+            src={user.profileBanner || "https://d360wc4uc6n3i9.cloudfront.net/assets/images/hero-bkg-764e08457f41a9cdc00603bd399e6195.jpg"}
+            alt="Profile banner"
+          />
+          <div className="profile-hero-body">
+            <img
+              className="profile-avatar-img"
+              src={user.profilePicture || "/images/user.jpg"}
+              alt={user.username}
+            />
+            <div className="profile-hero-meta">
+              <h2>{user.fname} {user.lname}</h2>
+              <p className="text-muted mb-1">@{user.username} · {user.role}</p>
+              {user.profileBio && <p className="mb-2">{user.profileBio}</p>}
+              <div className="d-flex flex-wrap gap-3 text-muted small">
+                <span><strong>Email:</strong> {user.email}</span>
+                {user.location && <span><strong>Location:</strong> {user.location}</span>}
+                {user.phoneNumber && <span><strong>Phone:</strong> {user.phoneNumber}</span>}
+              </div>
             </div>
- 
-            <div className="padding">
-                    <div className="card">
-                        <div className="card-body little-profile">
-                                <h3 className="m-b-0">Profile Information</h3>                                
-                                {/* <button onClick={()=>{ alert('alert'); }}>edit</button> */}
-                                {/* make it so when this button is clicked the user receives a pop up to insert whatever text to change the about section */}
-                                <p>{user?.profileBio}</p>
-                                <p><strong>Full name: </strong>{user.fname} {user.lname}</p>
-                                <p><strong>Email: </strong>{user.email}</p>
-                                {user.phoneNumber ? <p><strong>Mobile phone: </strong>{user?.phoneNumber}</p> : ""}
-                                {user.location ? <p><strong>Location: </strong>{user?.location}</p>: ""}
-                        </div>
-                    </div>
-                </div>
-
-            <div className="padding">
-                <div className="card">
-                    <div className="card-body little-profile">
-                        <h3 className="m-b-0" title="All previous bookings come here">Want to be be an Activity Owner?</h3>
-                        <div className="profile-buttons">
-                            <button onClick={handleShowActivites}>My Activities</button>
-                            <Link to="/addactivity">
-                            <div className="add-venue-button" title="Add Venue">
-                                <span>+</span>
-                            </div>
-                            </Link>
-                        </div>
-                        {showActivites && (
-                            <>
-                            {userActivites.length === 0 ? (
-                                <p>No activities found</p>
-                            ) : (
-                                <div className="venue-cards">
-                                {userActivites.map((activites) => (
-                                    <ActivityCard key={activites._id} venue={activites} />
-                                ))}
-                                </div>
-                            )}
-                            </>
-                        )}
-                    </div>
-                </div>
-            </div>
-
-            <div className="padding">
-                    <div className="card">
-                        <div className="card-body little-profile">
-                                <h3 className="m-b-0" title="All previous bookings come here">Booking History</h3>
-                                <p>All previous bookings come here
-                                </p>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            <button className="btn-gallery-secondary" onClick={() => setModalOpen(true)}>
+              Edit Profile
+            </button>
+          </div>
+          {saveStatus && <div className="alert alert-info m-3 mb-0">{saveStatus}</div>}
         </div>
-    );
 
+        {modalOpen && (
+          <div className="modal-backdrop-custom">
+            <div className="modal-card-custom">
+              <h4>Edit Profile</h4>
+              <form onSubmit={handleSaveChanges}>
+                <div className="mb-2">
+                  <label className="form-label">Profile Picture URL</label>
+                  <input className="form-control" value={profilePicture} onChange={(e) => setProfilePicture(e.target.value)} />
+                </div>
+                <div className="mb-2">
+                  <label className="form-label">Profile Banner URL</label>
+                  <input className="form-control" value={profileBanner} onChange={(e) => setProfileBanner(e.target.value)} />
+                </div>
+                <div className="row g-2 mb-2">
+                  <div className="col-md-6">
+                    <label className="form-label">First Name</label>
+                    <input className="form-control" value={firstName} onChange={(e) => setFirstName(e.target.value)} required />
+                  </div>
+                  <div className="col-md-6">
+                    <label className="form-label">Last Name</label>
+                    <input className="form-control" value={lastName} onChange={(e) => setLastName(e.target.value)} required />
+                  </div>
+                </div>
+                <div className="mb-2">
+                  <label className="form-label">Bio</label>
+                  <textarea className="form-control" rows={2} maxLength={200} value={profileBio} onChange={(e) => setProfileBio(e.target.value)} />
+                </div>
+                <div className="row g-2 mb-3">
+                  <div className="col-md-6">
+                    <label className="form-label">Phone Number</label>
+                    <input className="form-control" type="number" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} />
+                  </div>
+                  <div className="col-md-6">
+                    <label className="form-label">Location</label>
+                    <input className="form-control" value={location} onChange={(e) => setLocation(e.target.value)} />
+                  </div>
+                </div>
+                <div className="d-flex justify-content-end gap-2">
+                  <button type="button" className="btn btn-outline-secondary" onClick={() => setModalOpen(false)}>Cancel</button>
+                  <button type="submit" className="btn-gallery-primary">Save Changes</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        <div className="dashboard-section">
+          <div className="section-header">
+            <h3>Booking History</h3>
+            <div className="d-flex gap-2">
+              <Link to="/VenueFilter" className="btn btn-sm btn-outline-success">Browse Venues</Link>
+              <Link to="/ActivityFilter" className="btn btn-sm btn-outline-success">Browse Activities</Link>
+            </div>
+          </div>
+
+          {bookings.venueBookings.length === 0 && bookings.activityBookings.length === 0 ? (
+            <p className="text-muted mb-0">You haven&apos;t booked any galleries or activities yet.</p>
+          ) : (
+            <div className="booking-list">
+              {bookings.venueBookings.map((b) => (
+                <div key={b._id} className="booking-item">
+                  <div>
+                    <span className="badge bg-success me-2">Venue</span>
+                    <strong>{b.venueName}</strong> · {b.time}
+                    <div className="small text-muted">
+                      Booked {new Date(b.bookingDate).toLocaleDateString()} · Status: {b.payment_status}
+                    </div>
+                  </div>
+                  <button
+                    className="btn btn-sm btn-outline-danger"
+                    onClick={() => handleCancelBooking("venue", b._id)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ))}
+              {bookings.activityBookings.map((b) => (
+                <div key={b._id} className="booking-item">
+                  <div>
+                    <span className="badge bg-primary me-2">Activity</span>
+                    <strong>{b.activityName}</strong> ({b.venueName}) · {b.time}
+                    <div className="small text-muted">
+                      Booked {new Date(b.bookingDate).toLocaleDateString()} · Status: {b.payment_status}
+                    </div>
+                  </div>
+                  <button
+                    className="btn btn-sm btn-outline-danger"
+                    onClick={() => handleCancelBooking("activity", b._id)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="dashboard-section">
+          <div className="section-header">
+            <h3>Saved Galleries &amp; Activities</h3>
+          </div>
+          {bookmarks.length === 0 ? (
+            <p className="text-muted mb-0">No saved items yet. Click Save on any venue or activity popup!</p>
+          ) : (
+            <div className="booking-list">
+              {bookmarks.map((bm) => (
+                <div key={bm._id} className="booking-item">
+                  <div>
+                    <span className="badge bg-secondary me-2 text-capitalize">{bm.itemType}</span>
+                    <strong>{bm.title}</strong>
+                    {bm.location && <span className="text-muted ms-2">({bm.location})</span>}
+                    {bm.subtitle && <div className="small text-muted">{bm.subtitle}</div>}
+                  </div>
+                  <button
+                    className="btn btn-sm btn-outline-secondary"
+                    onClick={() => handleRemoveBookmark(bm._id)}
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="dashboard-section">
+          <div className="section-header">
+            <h3>My Hosted Activities</h3>
+            <Link to="/addactivity" className="btn-gallery-primary btn-sm-inline">
+              + Host Activity
+            </Link>
+          </div>
+          {userActivities.length === 0 ? (
+            <p className="text-muted mb-0">No hosted activities yet.</p>
+          ) : (
+            <div className="venue-cards">
+              {userActivities.map((act) => (
+                <ActivityCard key={act._id} venue={act} />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }
- 
- 
-

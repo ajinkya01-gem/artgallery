@@ -1,15 +1,43 @@
-const mongoose = require('mongoose')
+const mongoose = require('mongoose');
 
-const bookmarkSchema = new mongoose.Schema({
-    userId:{
-        type: String,
-        required: true,
+const bookmarkSchema = new mongoose.Schema(
+  {
+    userId: {
+      type: String,
+      required: true,
+      index: true,
     },
-    activityId:{
-        type: String,
-        required: true,
+    itemType: {
+      type: String,
+      enum: ['venue', 'activity'],
+      required: true,
+      default: 'activity',
     },
-});
+    itemId: {
+      type: String,
+      required: true,
+    },
+    title: {
+      type: String,
+      default: '',
+    },
+    subtitle: {
+      type: String,
+      default: '',
+    },
+    image: {
+      type: String,
+      default: '',
+    },
+    location: {
+      type: String,
+      default: '',
+    },
+  },
+  { timestamps: true }
+);
 
-const bookmark = mongoose.model("bookmark",bookingSchema);
-module.exports = bookmark;
+bookmarkSchema.index({ userId: 1, itemType: 1, itemId: 1 }, { unique: true });
+
+const Bookmark = mongoose.model("bookmark", bookmarkSchema);
+module.exports = Bookmark;

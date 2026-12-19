@@ -1,175 +1,201 @@
-import {Link, useNavigate, NavLink, useLocation} from 'react-router-dom'
-import React, { useState } from 'react';
+import { useEffect, useState } from "react";
+import { NavLink } from "react-router-dom";
+import SearchIcon from "@mui/icons-material/Search";
 import Header from "./components/Header";
-import UserCard from './components/Users/UserCard';
-import axios from 'axios';
+import UserCard from "./components/Users/UserCard";
+import api from "../api";
 
-function UserFilter(){
+function UserFilter() {
+  const [filteredUsers, setFilteredUsers] = useState([]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [gender, setGender] = useState("");
+  const [age, setAge] = useState("");
+  const [loading, setLoading] = useState(false);
 
-    const [filteredUsers, setFilteredUsers] = useState([]);
-    const navigate = useNavigate();
-    const routelocation = useLocation();
-    const [currentPage, setCurrentPage] = useState(1);
-    const itemsPerPage = 5;
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 6;
 
-    const handleUserFilter = async (category, value) => {
-        let filterCriteria = {};
-        if (category === 'gender' || category === 'age') {
-            filterCriteria = {
-                [category]: value,
-            };
-        }
-        console.log(filterCriteria);
-        const queryString = new URLSearchParams(filterCriteria).toString();
-        console.log(queryString);
-        axios
-            .get(`http://localhost:5001/api/userinfos?${queryString}`)
-            .then((response) => {
-                setFilteredUsers(response.data);
-            })
-            .catch((error) => {
-                console.error('Error fetching users:', error);
-            });
-        
-        setCurrentPage(1);
-    };
+  const fetchUsers = async (overrides = {}) => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      const qVal = overrides.searchQuery !== undefined ? overrides.searchQuery : searchQuery;
+      const gVal = overrides.gender !== undefined ? overrides.gender : gender;
+      const aVal = overrides.age !== undefined ? overrides.age : age;
 
-    const handleShowAllUsers = async () => {
-        handleUserFilter('gender', '');
-    };
+      if (qVal.trim()) params.set("q", qVal.trim());
+      if (gVal) params.set("gender", gVal);
+      if (aVal) params.set("age", aVal);
 
-    // Pagination
-    const indexOfLastUser = currentPage * itemsPerPage;
-    const indexOfFirstUser = indexOfLastUser - itemsPerPage;
-    const currentUsers = filteredUsers.slice(indexOfFirstUser, indexOfLastUser);
+      const res = await api.get(`/api/userinfos?${params.toString()}`);
+      setFilteredUsers(res.data || []);
+      setCurrentPage(1);
+    } catch (error) {
+      console.error("Error fetching users:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    const totalPages = Math.ceil(filteredUsers.length / itemsPerPage);
+  useEffect(() => {
+    fetchUsers({ searchQuery: "", gender: "", age: "" });
+    // Load initial list once on mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-    const handleNextPage = () => {
-        if (currentPage < totalPages) {
-        setCurrentPage(currentPage + 1);
-        }
-    };
+  const handleReset = () => {
+    setSearchQuery("");
+    setGender("");
+    setAge("");
+    fetchUsers({ searchQuery: "", gender: "", age: "" });
+  };
 
-    const handlePrevPage = () => {
-        if (currentPage > 1) {
-        setCurrentPage(currentPage - 1);
-        }
-    };
+  const totalPages = Math.max(1, Math.ceil(filteredUsers.length / itemsPerPage));
+  const safePage = Math.min(currentPage, totalPages);
+  const currentUsers = filteredUsers.slice(
+    (safePage - 1) * itemsPerPage,
+    safePage * itemsPerPage
+  );
 
-    // JavaScript to toggle the visibility of the custom dropdown content
-    const toggleDropdown = (id) => {
-        const dropdownContent = document.getElementById(id);
-        dropdownContent.style.display = dropdownContent.style.display === 'block' ? 'none' : 'block';
-    };
-    return(
-
-        <div>
-            <Header />
-
-            <div className="main">
-            <div className="filterPages">
-                <NavLink to="/UserFilter" style={{ textDecoration: routelocation.pathname === '/UserFilter' ? 'underline' : 'none' }}>
-                    <h2>User Filter</h2>
-                </NavLink>
-                &emsp;
-                <NavLink to="/ActivityFilter" style={{ textDecoration: routelocation.pathname === '/ActivityFilter' ? 'underline' : 'none' }}>
-                    <h2>Activity Filter</h2>
-                </NavLink>
-                &emsp;
-                <NavLink to="/VenueFilter" style={{ textDecoration: routelocation.pathname === '/VenueFilter' ? 'underline' : 'none' }}>
-                    <h2>Venue Filter</h2>
-                </NavLink>
-                &emsp;
-            </div>
-                <div className="filters">
-                    <h2>Filters</h2>
-                    <div className="filter-buttons">
-                        {/* Gender filter buttons */}
-                        <div className="filter-category">
-                        <h2>Gender</h2>
-                        <div className="custom-dropdown">
-                            <button className="dropdown-button" onClick={() => toggleDropdown('gender-dropdown')}>
-                            Select Gender
-                            </button>
-                            <div className="dropdown-content" id="gender-dropdown">
-                            <button
-                                className="dropdown-button-option"
-                                onClick={() => handleUserFilter('gender', 'Male')}
-                            >
-                                Male
-                            </button>
-                            <button
-                                className="dropdown-button-option"
-                                onClick={() => handleUserFilter('gender', 'Female')}
-                            >
-                                Female
-                            </button>
-                            <button
-                                className="dropdown-button-option"
-                                onClick={() => handleUserFilter('gender', 'Other')}
-                            >
-                                Other
-                            </button>
-                            </div>
-                        </div>
-                        </div>
-
-                        {/* Age filter buttons */}
-                        <div className="filter-category">
-                        <h2>Age</h2>
-                        <div className="custom-dropdown">
-                            <button className="dropdown-button" onClick={() => toggleDropdown('age-dropdown')}>
-                            Select Age
-                            </button>
-                            <div className="dropdown-content" id="age-dropdown">
-                            <button
-                                className="dropdown-button-option"
-                                onClick={() => handleUserFilter('age', 'Younger')}
-                            >
-                                Younger
-                            </button>
-                            <button
-                                className="dropdown-button-option"
-                                onClick={() => handleUserFilter('age', 'Middle Age')}
-                            >
-                                Middle Age
-                            </button>
-                            <button
-                                className="dropdown-button-option"
-                                onClick={() => handleUserFilter('age', 'Old')}
-                            >
-                                Old
-                            </button>
-                            </div>
-                        </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div className="searchResults">    
-                    <h2> Search Results</h2>
-                    <div className='stretch-out'>
-                        <button onClick={handleShowAllUsers}>Show All Users</button>
-                        {currentUsers.map((user) => (
-                            <UserCard key={user._id} user={user} />
-                        ))}
-                    </div>
-                    
-                    {/* Pagination controls */}
-                    <div>
-                        <button onClick={handlePrevPage} disabled={currentPage === 1}>
-                        Previous Page
-                        </button>
-                        <span>
-                        Page {currentPage} of {totalPages}
-                        </span>
-                        <button onClick={handleNextPage} disabled={currentPage === totalPages}>
-                        Next Page
-                        </button>
-                    </div>
-                </div>   
-            </div>
+  return (
+    <div className="page-shell">
+      <Header />
+      <div className="explore-layout">
+        <div className="explore-tabs">
+          <NavLink to="/VenueFilter" className={({ isActive }) => (isActive ? "explore-tab active" : "explore-tab")}>
+            Venues &amp; Galleries
+          </NavLink>
+          <NavLink to="/ActivityFilter" className={({ isActive }) => (isActive ? "explore-tab active" : "explore-tab")}>
+            Activities &amp; Events
+          </NavLink>
+          <NavLink to="/UserFilter" className={({ isActive }) => (isActive ? "explore-tab active" : "explore-tab")}>
+            Community
+          </NavLink>
         </div>
-    );
-} export default UserFilter;
+
+        <div className="explore-body">
+          <aside className="filters-sidebar">
+            <div className="d-flex justify-content-between align-items-center mb-3">
+              <h5 className="mb-0">Filter Community</h5>
+              <button type="button" className="btn btn-link btn-sm p-0" onClick={handleReset}>
+                Reset
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                fetchUsers();
+              }}
+            >
+              <div className="mb-3">
+                <label className="form-label small fw-bold">Name or Username</label>
+                <div className="search-bar">
+                  <input
+                    type="text"
+                    className="form-control"
+                    placeholder="Search people..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                  />
+                  <button type="submit" aria-label="Search">
+                    <SearchIcon fontSize="small" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="mb-3">
+                <label className="form-label small fw-bold">Gender</label>
+                <select
+                  className="form-select"
+                  value={gender}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setGender(next);
+                    fetchUsers({ gender: next });
+                  }}
+                >
+                  <option value="">Any</option>
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+
+              <div className="mb-3">
+                <label className="form-label small fw-bold">Age Group</label>
+                <select
+                  className="form-select"
+                  value={age}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setAge(next);
+                    fetchUsers({ age: next });
+                  }}
+                >
+                  <option value="">All Ages</option>
+                  <option value="Younger">Under 20</option>
+                  <option value="Middle Age">20 – 49</option>
+                  <option value="Old">50+</option>
+                </select>
+              </div>
+
+              <button type="submit" className="btn-gallery-primary w-100">
+                Apply Filters
+              </button>
+            </form>
+          </aside>
+
+          <section className="results-panel">
+            <div className="results-header">
+              <h4 className="mb-0">
+                Artists, Curators &amp; Visitors <span className="text-muted fs-6">({filteredUsers.length})</span>
+              </h4>
+            </div>
+
+            {loading ? (
+              <p className="text-muted">Loading community...</p>
+            ) : currentUsers.length === 0 ? (
+              <div className="empty-state">
+                <p className="mb-2">No users match your filters.</p>
+                <button className="btn btn-outline-secondary btn-sm" onClick={handleReset}>
+                  Show All Users
+                </button>
+              </div>
+            ) : (
+              <div className="cards-list">
+                {currentUsers.map((u) => (
+                  <UserCard key={u._id} user={u} />
+                ))}
+              </div>
+            )}
+
+            {filteredUsers.length > itemsPerPage && (
+              <div className="pagination-bar">
+                <button
+                  className="btn btn-outline-secondary btn-sm"
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  disabled={safePage === 1}
+                >
+                  Previous
+                </button>
+                <span>
+                  Page {safePage} of {totalPages}
+                </span>
+                <button
+                  className="btn btn-outline-secondary btn-sm"
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={safePage === totalPages}
+                >
+                  Next
+                </button>
+              </div>
+            )}
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default UserFilter;

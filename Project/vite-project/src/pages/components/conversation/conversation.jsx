@@ -1,65 +1,37 @@
 import "./conversation.css";
-import { useState, useEffect, useRef } from "react";
-import axios from "axios";
-import {io} from "socket.io-client"
+import { useState, useEffect } from "react";
+import api from "../../../api";
 
-export default function Conversation({ conversation, currentUser }) {
+export default function Conversation({ conversation, currentUser, onlineUsers = [] }) {
   const [user, setUser] = useState(null);
-  const [onlineUsers, setOnlineUsers] = useState([]);
-  const [isOnline, setIsOnline] = useState(false);
-  const socket = useRef();
-
-
-  useEffect(() => {
-    socket.current = io("ws://localhost:8900");
-}, []);
-
-
-// useEffect(() => {
-//   socket.current.on("getUsers", (users) =>{
-//     setOnlineUsers(users);
-// });
-// }, [user]);
 
   useEffect(() => {
     const recipientId = conversation.members.find((m) => m !== currentUser._id);
+    if (!recipientId) return;
 
-    const getUser = async () => {
-      try {
-        const res = await axios("http://localhost:5001/user?userId=" + recipientId);
-        setUser(res.data);
-      } catch (err) {
-        console.log(err);
-      }
-    };
+    api
+      .get(`/user?userId=${recipientId}`)
+      .then((res) => setUser(res.data))
+      .catch((err) => console.error("Failed to fetch conversation user:", err));
+  }, [currentUser._id, conversation.members]);
 
-    getUser();
-
-    socket.current.on("getUsers", (users) =>{
-      setOnlineUsers(users);
-  });
-
-    if (user !== null){
-      if (onlineUsers.find(users => users.userId === user._id) !== undefined){
-      setIsOnline(true);
-      } else {
-        setIsOnline(false);
-      }
-    }
-  }, [currentUser, conversation]);
-
-
-
+  const isOnline = Boolean(
+    user && onlineUsers.some((u) => u.userId === user._id)
+  );
 
   return (
     <div className="conversation">
       <img
         className="conversationIMG"
-        src={user?.profilePicture ? user.profilePicture : "./images/user.jpg"}
-        alt=""
+        src={user?.profilePicture || "/images/user.jpg"}
+        alt={user?.username || "User"}
       />
-      <span className="conversationName">{user?.username}</span>
-      {isOnline ? <span className="onlineText">ONLINE</span> : <span className="offlineText">OFFLINE</span>}
+      <span className="conversationName">{user?.username || "Loading..."}</span>
+      {isOnline ? (
+        <span className="onlineText">ONLINE</span>
+      ) : (
+        <span className="offlineText">OFFLINE</span>
+      )}
     </div>
   );
 }

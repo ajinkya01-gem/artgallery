@@ -1,38 +1,36 @@
-import {Link, useNavigate} from 'react-router-dom'
-import { useContext } from 'react';
-import { UserContext } from '../components/UserContext';
+import { useContext } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { UserContext } from "../components/UserContext";
+import Header from "../components/Header";
 
 function LogOut() {
-    const {setUser}  = useContext(UserContext);
+  const { logout } = useContext(UserContext);
+  const navigate = useNavigate();
 
-    const handleClick = async (e) => {
-        //setUser(null);
-        localStorage.removeItem('user');
-        localStorage.removeItem('user2');
-        
-        //localStorage.setItem('user', null)
-    };
+  const handleClick = async () => {
+    await logout();
+    navigate("/");
+  };
 
-    return(
-        <div className="d-flex justify-content-center align-items-center bg-secondary vh-100" >
-            <div className="bg-white p-3 rounded ">
-
-                <h2>Logging Out?</h2>
-
-                <div className="button-center">
-                    <Link to="/">
-                <button className="button main-btn" type="submit" onClick={handleClick}>Log Out</button>
-                    </Link>
-                </div>
-                <div className="button-center">
-                    <Link to="/">
-                <button className="button secondary-btn" type="submit">Go Back</button>
-                    </Link>
-                </div>
-
-
-            </div>
+  return (
+    <div className="page-shell">
+      <Header />
+      <div className="auth-container">
+        <div className="auth-card text-center">
+          <h2>Log Out</h2>
+          <p className="text-muted mb-4">Are you sure you want to sign out of your LinCVenue account?</p>
+          <div className="d-flex gap-3 justify-content-center">
+            <button className="btn-gallery-primary" type="button" onClick={handleClick}>
+              Log Out
+            </button>
+            <Link to="/" className="btn-gallery-secondary">
+              Go Back
+            </Link>
+          </div>
         </div>
-    )
+      </div>
+    </div>
+  );
+}
 
-} export default LogOut;
+export default LogOut;

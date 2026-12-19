@@ -1,82 +1,150 @@
 const router = require("express").Router();
 const VenueModel = require("../models/venue");
+const ActivityModel = require("../models/activity");
 const mongoose = require("mongoose");
-// Route to handle venue creation
-router.post('/add-venue', async (req, res) => {
+const { requireAuth } = require("../middleware/auth");
+
+// Create a new venue (authenticated Venue Owner or Admin)
+router.post("/add-venue", requireAuth, async (req, res) => {
   try {
     const {
-      ownerId,
       name,
       info,
       address,
       maxCapacity,
-      venueType, // Assuming you are using 'selectedType' for the type of venue
+      venueType,
       venueCity,
       venueState,
       venueImage,
       venueTimeslots,
+      exhibitions,
     } = req.body;
 
-    console.log(name);
-    console.log('benjamin');
-    console.log(venueType);
-    // Create a new venue instance
+    if (!name || !info || !address || !maxCapacity || !venueType || !venueCity || !venueState || !Array.isArray(venueTimeslots) || venueTimeslots.length === 0) {
+      return res.status(400).json({ error: "Please fill out all required venue fields." });
+    }
+
     const newVenue = new VenueModel({
-      ownerId: ownerId,
-      name: name,
-      address: address,
-      info: info,
+      ownerId: req.user._id,
+      name: String(name).trim(),
+      address: String(address).trim(),
+      info: String(info).trim(),
       location: {
-        city: venueCity,
-        state: venueState,
+        city: String(venueCity).trim(),
+        state: String(venueState).trim().toUpperCase(),
       },
-      maxCap: maxCapacity,
+      maxCap: Number(maxCapacity),
       type_of_venue: venueType,
       timeslot: venueTimeslots,
-      image: venueImage,
+      image: venueImage || undefined,
+      exhibitions: Array.isArray(exhibitions) ? exhibitions : [],
     });
 
-    // Save the venue to the database
     const savedVenue = await newVenue.save();
-
-    res.json({ success: true, venue: savedVenue });
+    return res.status(201).json({ success: true, venue: savedVenue });
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: 'Internal Server Error' });
-  }
-})
-
-// Endpoint to get venues for a specific user
-router.get('/userVenues/:userId', async (req, res) => {
-  try {
-    const userId = req.params.userId;
-    const userIdObjectId = new mongoose.Types.ObjectId(userId);
-    console.log(userIdObjectId);
-    // Assuming ownerId is a String, change it based on your actual data type
-    const userVenues = await VenueModel.find({ ownerId: userIdObjectId });
-
-    res.json(userVenues);
-  } catch (error) {
-    console.error('Error fetching user venues:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    console.error("Add venue error:", error);
+    return res.status(500).json({ error: "Internal Server Error" });
   }
 });
 
-router.delete('/deleteVenue/:id', async (req, res) => {
-  const venueId = req.params.id;
-
+// Get single venue and its activities
+router.get("/venue/:id", async (req, res) => {
   try {
-    // Find the venue by ID and remove it
-    const deletedVenue = await VenueModel.findByIdAndRemove(venueId);
+    const venue = await VenueModel.findById(req.params.id);
+    if (!venue) {
+      return res.status(404).json({ error: "Venue not found" });
+    }
+    const activities = await ActivityModel.find({ venueid: String(venue._id) });
+    return res.json({ venue, activities });
+  } catch (error) {
+    console.error("Get venue error:", error);
+    return res.status(500).json({ error: "Internal Server Error" });
+  }
+});
 
-    if (!deletedVenue) {
-      return res.status(404).json({ message: 'Venue not found' });
+// Update venue or add exhibitions (authenticated owner only)
+router.put("/venues/:id", requireAuth, async (req, res) => {
+  try {
+    const venue = await VenueModel.findById(req.params.id);
+    if (!venue) {
+      return res.status(404).json({ error: "Venue not found" });
+    }
+    if (String(venue.ownerId) !== req.user._id && !req.user.isAdmin) {
+      return res.status(403).json({ error: "Not authorized to edit this venue" });
     }
 
-    return res.status(200).json({ message: 'Venue deleted successfully' });
+    const allowedFields = ["name", "info", "address", "maxCap", "type_of_venue", "timeslot", "image", "location", "exhibitions"];
+    for (const field of allowedFields) {
+      if (req.body[field] !== undefined) {
+        venue[field] = req.body[field];
+      }
+    }
+
+    const updated = await venue.save();
+    return res.json({ success: true, venue: updated });
   } catch (error) {
-    console.error('Error deleting venue:', error);
-    return res.status(500).json({ message: 'Internal server error' });
+    console.error("Update venue error:", error);
+    return res.status(500).json({ error: "Internal Server Error" });
+  }
+});
+
+// Add an exhibition/artwork to a venue (authenticated owner only)
+router.post("/venues/:id/exhibitions", requireAuth, async (req, res) => {
+  try {
+    const venue = await VenueModel.findById(req.params.id);
+    if (!venue) {
+      return res.status(404).json({ error: "Venue not found" });
+    }
+    if (String(venue.ownerId) !== req.user._id && !req.user.isAdmin) {
+      return res.status(403).json({ error: "Not authorized to modify this venue" });
+    }
+
+    const { title, artist, medium, year, imageUrl, description } = req.body;
+    if (!title || !artist) {
+      return res.status(400).json({ error: "Artwork title and artist are required." });
+    }
+
+    venue.exhibitions.push({ title, artist, medium, year, imageUrl, description });
+    await venue.save();
+    return res.status(201).json({ success: true, venue });
+  } catch (error) {
+    console.error("Add exhibition error:", error);
+    return res.status(500).json({ error: "Internal Server Error" });
+  }
+});
+
+// Get venues owned by a specific user
+router.get("/userVenues/:userId", async (req, res) => {
+  try {
+    const userId = req.params.userId;
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      return res.status(400).json({ error: "Invalid user ID" });
+    }
+    const userVenues = await VenueModel.find({ ownerId: userId });
+    return res.json(userVenues);
+  } catch (error) {
+    console.error("Error fetching user venues:", error);
+    return res.status(500).json({ error: "Internal Server Error" });
+  }
+});
+
+// Delete a venue (authenticated owner only)
+router.delete("/deleteVenue/:id", requireAuth, async (req, res) => {
+  try {
+    const venue = await VenueModel.findById(req.params.id);
+    if (!venue) {
+      return res.status(404).json({ message: "Venue not found" });
+    }
+    if (String(venue.ownerId) !== req.user._id && !req.user.isAdmin) {
+      return res.status(403).json({ message: "Not authorized to delete this venue" });
+    }
+
+    await VenueModel.findByIdAndDelete(req.params.id);
+    return res.status(200).json({ message: "Venue deleted successfully" });
+  } catch (error) {
+    console.error("Error deleting venue:", error);
+    return res.status(500).json({ message: "Internal server error" });
   }
 });
 

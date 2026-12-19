@@ -1,59 +1,63 @@
-import React from 'react';
-import './UserCard.css'; // Import the CSS file you created
+import { useNavigate } from "react-router-dom";
+import "./UserCard.css";
+import api, { getStoredUser } from "../../../api";
 
 const UserCard = ({ user }) => {
-  const { fname, lname, email, gender, age } = user;
+  const currentUser = getStoredUser();
+  const navigate = useNavigate();
+  const { fname, lname, gender, age } = user;
   const fullName = `${fname} ${lname}`;
 
+  const handleMessageUser = async () => {
+    if (!currentUser) {
+      navigate("/login");
+      return;
+    }
+    try {
+      const res = await api.post("/conversation", {
+        members: [currentUser._id, user._id],
+      });
+      navigate("/messenger", { state: { conversationId: res.data._id } });
+    } catch (err) {
+      console.error("Failed to open conversation:", err);
+    }
+  };
+
   return (
-    <div key={user._id} className="venue-card">
+    <div className="venue-card">
       <div className="venue-content">
         <div className="venue-info">
           <div className="venue-header">
-            <h4>{fullName}</h4>
-            <p>{gender}</p>
+            <div className="d-flex align-items-center gap-2 flex-wrap mb-1">
+              <h4 className="mb-0">{fullName}</h4>
+              <span className="gallery-badge">{user.role}</span>
+            </div>
+            <p className="venue-tagline">@{user.username}</p>
           </div>
           <div className="venue-details">
-            <p>
-              <strong>Age:</strong> {age}
-            </p>
-            <p>
-              <strong>Email:</strong> {email}
-            </p>
-            <p>
-              <strong>Username:</strong> {user.username}
-            </p>
-            <p>
-              <strong>Role:</strong> {user.role}
-            </p>
+            <p><strong>Age:</strong> {age} · <strong>Gender:</strong> {gender}</p>
+            {user.location && <p><strong>Location:</strong> {user.location}</p>}
+            {user.profileBio && <p>{user.profileBio}</p>}
           </div>
+          {currentUser?._id !== user._id && (
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-success mt-2"
+              onClick={handleMessageUser}
+            >
+              Message @{user.username}
+            </button>
+          )}
         </div>
-        <div className="venue-image">
-          <img src={user.profilePicture} alt={`Image for ${user.fname}`} />
+        <div className="venue-image user-avatar-box">
+          <img
+            src={user.profilePicture || "/images/user.jpg"}
+            alt={fullName}
+          />
         </div>
       </div>
     </div>
   );
-
-
-  // return (
-  //   <div className="user-card">
-  //     <div className="user-card-content">
-  //       <h2 className="user-card-title">
-  //         {fullName}
-  //       </h2>
-  //       <p className="user-card-info">
-  //         Email: {email}
-  //       </p>
-  //       <p className="user-card-info">
-  //         Gender: {gender}
-  //       </p>
-  //       <p className="user-card-info">
-  //         Age: {age}
-  //       </p>
-  //     </div>
-  //   </div>
-  // );
 };
 
 export default UserCard;

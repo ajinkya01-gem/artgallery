@@ -1,76 +1,89 @@
-import axios from 'axios';
-import React, { useState} from 'react';
-import './VenueCard2.css';
+import { useState } from "react";
+import "./VenueCard2.css";
+import api from "../../../api";
 
-const VenueCard = ({ venue }) => {
+const VenueCard = ({ venue, onDeleted, onAddExhibition }) => {
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [deletionStatus, setDeletionStatus] = useState(null);
 
-
-  const handleDeleteVenue = async () => {
-    try {
-      setShowConfirmation(true);
-    } catch (error) {
-      console.error('Error deleting venue:', error);
-    }
-  };
   const confirmDelete = async () => {
     try {
-      await axios.delete(`http://localhost:5001/deleteVenue/${venue._id}`);
-      setDeletionStatus('Venue deleted successfully!');
+      await api.delete(`/deleteVenue/${venue._id}`);
+      setDeletionStatus("Venue deleted successfully!");
+      if (onDeleted) onDeleted(venue._id);
     } catch (error) {
-      console.error('Error deleting venue:', error);
-      setDeletionStatus('Error deleting venue');
+      console.error("Error deleting venue:", error);
+      setDeletionStatus(error?.response?.data?.message || "Error deleting venue");
     } finally {
       setShowConfirmation(false);
     }
   };
 
-  const cancelDelete = () => {
-    setShowConfirmation(false);
-  };
+  const locationText = [venue.location?.city, venue.location?.state].filter(Boolean).join(", ");
 
   return (
-    <div key={venue._id} className="venue-card">
-      <div className="venue-header">
+    <div className="owner-venue-card">
+      <img
+        className="owner-venue-img"
+        src={venue.image || "/images/art2.jpg"}
+        alt={venue.name}
+      />
+      <div className="owner-venue-body">
+        <span className="gallery-badge mb-2 d-inline-block">{venue.type_of_venue}</span>
         <h4>{venue.name}</h4>
-        <p>{venue.info}</p>
-      </div>
-      <div className="venue-details">
-        <p>
-          <strong>Address:</strong> {venue.address}
+        <p className="text-muted small">{venue.info}</p>
+        <p className="small mb-1"><strong>Address:</strong> {venue.address}</p>
+        {locationText && <p className="small mb-1"><strong>Location:</strong> {locationText}</p>}
+        <p className="small mb-2">
+          <strong>Capacity:</strong> {venue.num_of_users || 0} / {venue.maxCap}
         </p>
-        <p>
-          <strong>Location:</strong> {`${venue.location.city}, ${venue.location.state}`}
-        </p>
-        <p>
-          <strong>Type of Venue:</strong> {venue.type_of_venue}
-        </p>
-        <p>
-          <strong>Time Slot:</strong> {venue.timeslot.join(', ')}
-        </p>
-      </div>
-      <div className="venue-image">
-        <img
-          src={venue.image}
-          alt={`Image for ${venue.name}`}
-        />
-      </div>
-      
-      <button onClick={handleDeleteVenue}>Close</button>
-      {showConfirmation && (
-        <div className="confirmation-modal">
-          <p>Are you sure you want to close this venue?</p>
-          <button onClick={confirmDelete}>Yes</button>
-          <button onClick={cancelDelete}>No</button>
-        </div>
-      )}
 
-      {deletionStatus && (
-        <div className={`deletion-status ${deletionStatus.includes('successfully') ? 'success' : 'error'}`}>
-          {deletionStatus}
+        {venue.exhibitions?.length > 0 && (
+          <div className="mb-2 small">
+            <strong>Exhibitions ({venue.exhibitions.length}):</strong>
+            <ul className="ps-3 mb-0 mt-1 text-start">
+              {venue.exhibitions.map((ex, i) => (
+                <li key={ex._id || i}>
+                  <em>{ex.title}</em> by {ex.artist}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <div className="d-flex flex-wrap gap-2 mt-3">
+          {onAddExhibition && (
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-success"
+              onClick={() => onAddExhibition(venue)}
+            >
+              + Add Exhibition
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn btn-sm btn-outline-danger"
+            onClick={() => setShowConfirmation(true)}
+          >
+            Remove Venue
+          </button>
         </div>
-      )}
+
+        {showConfirmation && (
+          <div className="confirmation-modal mt-3">
+            <p className="small mb-2">Are you sure you want to remove this venue?</p>
+            <div className="d-flex gap-2">
+              <button className="btn btn-sm btn-danger" onClick={confirmDelete}>Yes, Delete</button>
+              <button className="btn btn-sm btn-secondary" onClick={() => setShowConfirmation(false)}>Cancel</button>
+            </div>
+          </div>
+        )}
+
+        {deletionStatus && (
+          <div className="small mt-2 text-muted">{deletionStatus}</div>
+        )}
+      </div>
     </div>
   );
 };

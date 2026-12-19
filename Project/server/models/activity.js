@@ -1,33 +1,51 @@
-const mongoose = require('mongoose')
+const mongoose = require('mongoose');
 
-const activitySchema = new mongoose.Schema({
-    name:{
-        type: String,
-        required: true
+const activitySchema = new mongoose.Schema(
+  {
+    name: {
+      type: String,
+      required: true,
+      trim: true,
     },
-    info:{
-        type: String
+    info: {
+      type: String,
+      required: true,
     },
-    timeslot:{
-        type: String,
-        required: true
+    timeslot: {
+      type: String,
+      required: true,
     },
-    availability:{
-        type: Number,
-        required: true
+    availability: {
+      type: Number,
+      required: true,
+      min: 1,
     },
-    venueid:{
-        type: String,
-        required: true
+    venueid: {
+      type: String,
+      required: true,
     },
-    chargeable:{
-        type:Boolean,
+    venueName: {
+      type: String,
+      default: "",
+    },
+    category: {
+      type: String,
+      default: "Exhibition",
+    },
+    chargeable: {
+      type: Boolean,
+      default: false,
+    },
+    price: {
+      type: Number,
+      default: 0,
+      min: 0,
     },
     image: {
       type: String,
     },
     venueLocation: {
-      city: String, 
+      city: String,
       state: String,
     },
     venueAddress: {
@@ -40,8 +58,12 @@ const activitySchema = new mongoose.Schema({
     },
     num_of_users: {
       type: Number,
-      default: 0, // Default value is 0
+      default: 0,
+      min: 0,
     },
-})
-const AcitivityModel = mongoose.model("Activity",activitySchema)
-module.exports = AcitivityModel
+  },
+  { timestamps: true }
+);
+
+const ActivityModel = mongoose.model("Activity", activitySchema);
+module.exports = ActivityModel;

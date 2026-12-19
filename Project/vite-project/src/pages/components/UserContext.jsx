@@ -1,29 +1,52 @@
-import { createContext, useEffect, useState } from 'react';
-import axios from 'axios';
+import { createContext, useEffect, useState } from "react";
+import api, { clearStoredSession, getStoredUser, setStoredSession } from "../../api";
 
-export const UserContext = createContext({});
+export const UserContext = createContext({
+  user: null,
+  setUser: () => {},
+  logout: () => {},
+});
 
 export function UserContextProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    // Initialize user from localStorage or set it to null if not present
-    const storedUser = localStorage.getItem('user2');
-    return storedUser ? JSON.parse(storedUser) : null;
-  });
+  const [user, setUser] = useState(() => getStoredUser());
 
   useEffect(() => {
-    // Fetch user data only if user is not present
-    if (!user) {
-      axios.get('http://localhost:5001/profile').then(({ data }) => {
-        setUser(data);
-
-        // Store the user data in localStorage
-        localStorage.setItem('user2', JSON.stringify(data));
-      });
+    const token = localStorage.getItem("token");
+    if (!getStoredUser() && token) {
+      api
+        .get("/auth/profile")
+        .then(({ data }) => {
+          setUser(data);
+          setStoredSession(data);
+        })
+        .catch(() => {
+          clearStoredSession();
+          setUser(null);
+        });
     }
-  }, [user]);
+  }, []);
+
+  const updateUser = (nextUser, token) => {
+    setUser(nextUser);
+    if (nextUser) {
+      setStoredSession(nextUser, token);
+    } else {
+      clearStoredSession();
+    }
+  };
+
+  const logout = async () => {
+    try {
+      await api.post("/auth/logout");
+    } catch {
+      // Ignore network errors on logout
+    }
+    clearStoredSession();
+    setUser(null);
+  };
 
   return (
-    <UserContext.Provider value={{ user, setUser }}>
+    <UserContext.Provider value={{ user, setUser: updateUser, logout }}>
       {children}
     </UserContext.Provider>
   );

@@ -1,42 +1,51 @@
 const router = require("express").Router();
 const Conversation = require("../models/Conversation");
 
-//new conv
-
+// Create or return existing 1-on-1 conversation
 router.post("/", async (req, res) => {
-  const newConversation = new Conversation(req.body);
-
   try {
+    const members = req.body.members || [req.body.senderId, req.body.receiverId].filter(Boolean);
+    if (!Array.isArray(members) || members.length < 2) {
+      return res.status(400).json({ error: "At least two members are required" });
+    }
+
+    const existing = await Conversation.findOne({
+      members: { $all: members, $size: members.length },
+    });
+    if (existing) {
+      return res.status(200).json(existing);
+    }
+
+    const newConversation = new Conversation({ members });
     const savedConversation = await newConversation.save();
-    res.status(200).json(savedConversation);
+    return res.status(201).json(savedConversation);
   } catch (err) {
-    res.status(500).json(err);
+    console.error("Conversation error:", err);
+    return res.status(500).json({ error: "Internal server error" });
   }
 });
 
-//get conv of a user
-
+// Get conversations of a user
 router.get("/:userId", async (req, res) => {
   try {
     const conversation = await Conversation.find({
       members: { $in: [req.params.userId] },
-    });
-    res.status(200).json(conversation);
+    }).sort({ updatedAt: -1 });
+    return res.status(200).json(conversation);
   } catch (err) {
-    res.status(500).json(err);
+    return res.status(500).json(err);
   }
 });
 
-// get conv includes two userId
-
+// Get conversation including two userIds
 router.get("/find/:firstUserId/:secondUserId", async (req, res) => {
   try {
     const conversation = await Conversation.findOne({
       members: { $all: [req.params.firstUserId, req.params.secondUserId] },
     });
-    res.status(200).json(conversation)
+    return res.status(200).json(conversation);
   } catch (err) {
-    res.status(500).json(err);
+    return res.status(500).json(err);
   }
 });
 

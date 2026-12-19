@@ -1,240 +1,267 @@
-import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import axios from 'axios';
-import { Accordion, AccordionSummary, Checkbox, Radio, RadioGroup, AccordionDetails, List, ListItem, ListItemText, FormControlLabel } from '@mui/material';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import moment from 'moment';
-import 'moment-timezone';
-import Header from './components/Header';
+import { useState, useEffect } from "react";
+import { Navigate, useNavigate } from "react-router-dom";
+import {
+  Accordion,
+  AccordionSummary,
+  Checkbox,
+  Radio,
+  RadioGroup,
+  AccordionDetails,
+  List,
+  ListItem,
+  FormControlLabel,
+} from "@mui/material";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import moment from "moment";
+import Header from "./components/Header";
+import api, { getStoredUser } from "../api";
+
+const SELECT_TIMESLOTS = [
+  "09:00 AM",
+  "10:00 AM",
+  "11:00 AM",
+  "12:00 PM",
+  "01:00 PM",
+  "02:00 PM",
+  "03:00 PM",
+  "04:00 PM",
+  "05:00 PM",
+];
+
+const CATEGORIES = ["Exhibition", "Gallery Tour", "Workshop", "Artist Talk", "Auction"];
 
 export default function AddActivity() {
-  const { id } = useParams();
-  const [venues, setVenues] = useState([]);
-  const [selectedVenue, setSelectedVenue] = useState('');
-  const [selectedVenueLocation, setSelectedVenueLocation] = useState({
-    city: '',
-    state: ''
-  });
-  const [selectedVenueAddress, setSelectedVenueAddress] = useState('');
+  const user = getStoredUser();
   const navigate = useNavigate();
-  const [availability, setavailability] = useState('');
-  const [activityName, setActivityName] = useState('');
-  const [activityInfo, setActivityInfo] = useState('');
-  const [timing, setTiming] = useState('');
-  const [chargeable, setChargeable] = useState(false)
-  const selectTimeslots = ['09:00 AM', '10:00 AM', '11:00 AM', '12:00 PM','01:00 PM', '02:00 PM', '03:00 PM', '04:00 PM', '05:00 PM'];
-  const formattedTimeslots = selectTimeslots.map(timeslot => moment(timeslot, 'hh:mm A').format('hh:mm A'));
-  const [showPopup, setShowPopup] = useState(false);
-  const user = JSON.parse(localStorage.getItem('user'));
 
-  const handleActivityNameChange = (event) => {
-    setActivityName(event.target.value);
-  };
-
-  const handleActivityInfoChange = (event) => {
-    setActivityInfo(event.target.value);
-  };
-
-  const handleavailabilityNameChange = (event) => {
-    setavailability(event.target.value);
-  };
-
-  const handleTimingChange = (event) => {
-    setTiming(event.target.value);
-  };
-
-  const handleSelectedVenueChange = (event) => {
-    const [id, location, address] = event.target.value.split('|');
-    setSelectedVenue(id);
-    setSelectedVenueLocation(location);
-    setSelectedVenueAddress(address);
-  };
+  const [venues, setVenues] = useState([]);
+  const [selectedVenue, setSelectedVenue] = useState("");
+  const [selectedVenueLocation, setSelectedVenueLocation] = useState({ city: "", state: "" });
+  const [selectedVenueAddress, setSelectedVenueAddress] = useState("");
+  const [availability, setAvailability] = useState("");
+  const [activityName, setActivityName] = useState("");
+  const [activityInfo, setActivityInfo] = useState("");
+  const [timing, setTiming] = useState("");
+  const [category, setCategory] = useState("Exhibition");
+  const [chargeable, setChargeable] = useState(false);
+  const [price, setPrice] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    // Fetch venues from your backend API
-    axios.get('http://localhost:5001/getallvenuesforselect')
-      .then(res => {
-        setVenues(res.data.venues); // Assuming your backend returns an array of venues
+    api
+      .get("/getallvenuesforselect")
+      .then((res) => {
+        setVenues(res.data.venues || []);
       })
-      .catch(error => {
-        console.error('Error fetching venues:', error);
+      .catch((error) => {
+        console.error("Error fetching venues:", error);
       });
-  }, []); 
+  }, []);
 
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
 
-  const PopupMessage = () => {
-    return (
-      <div className="popup_ben">
-        <p> Oops!! FILL OUT ALL FIELDS</p>
-      </div>
-    );
-  };
-  const togglePopup = () => {
-    setShowPopup(!showPopup);
-  };
+  const formattedTimeslots = SELECT_TIMESLOTS.map((t) =>
+    moment(t, "hh:mm A").format("hh:mm A")
+  );
 
-  const handleSubmit = (e) => {
-    e.preventDefault()
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setErrorMessage("");
 
-    console.log(chargeable);
-    if (!activityName || !activityInfo || !timing.length === 0 || !availability || !selectedVenue) {
-      togglePopup();
+    if (!activityName.trim() || !activityInfo.trim() || !timing || !availability || !selectedVenue) {
+      setErrorMessage("Please fill out all required fields and choose a venue and timeslot.");
       return;
     }
-    console.log(selectedVenueLocation.city);
-    console.log(user);
-    console.log("BENJAMIN");
-    axios.post('http://localhost:5001/addActivity',{
+
+    setSubmitting(true);
+    try {
+      const res = await api.post("/addActivity", {
         name: activityName,
         venueid: selectedVenue,
-        info:activityInfo,
+        info: activityInfo,
         timeslot: timing,
-        availability: availability,
-        chargeable:chargeable,
-        venueLocation: {
-          city: selectedVenueLocation.city,
-          state: selectedVenueLocation.state
-        },
+        availability: Number(availability),
+        category,
+        chargeable,
+        price: chargeable ? Number(price || 0) : 0,
+        venueLocation: selectedVenueLocation,
         venueAddress: selectedVenueAddress,
-        current_user_id: user._id,
-    }).then(res => {
-        console.log(res)
-        if (res.data.error){
-            alert(res.data.error)
-        } else {
-          console.log("Successfully Addedd activity")
-          navigate(`/dashboard`)
-        }
-    })
-    .catch((error) => {
-        const errorCode = error.code;
-        const errorMessage = error.message;
-        console.log(errorCode, errorMessage);
-    });
-}
+      });
 
+      if (res.data.error) {
+        setErrorMessage(res.data.error);
+      } else {
+        navigate(user.role === "Venue Owner" ? "/venuedashboard" : "/dashboard");
+      }
+    } catch (error) {
+      setErrorMessage(error?.response?.data?.error || "Failed to create activity.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
-    <div>
+    <div className="page-shell">
       <Header />
-      <div className="add-venue-page">
-      <div className="flex flex-col items-center justify-center h-screen bg-white p-3 rounded">
-        <form onSubmit={handleSubmit} className="w-2/3 flex flex-col items-center">
-          <h4 className="m-1 items-center">
-            <b>Add a Activity!</b>
-          </h4>
-          <div className="centered-input mb-6">
-            <label htmlFor='activity-name' className="block text-gray-700 font-bold mb-2">Activity Name:</label>
-            <input
-              id='activity-name'
-              type='text'
-              value={activityName}
-              onChange={handleActivityNameChange}
-              className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
-            />
-          </div>
-          <div className="centered-input mb-6">
-            <label htmlFor='activity-info' className="block text-gray-700 font-bold mb-2">Activity Info:</label>
-            <input
-              id='activity-info'
-              type='text'
-              value={activityInfo}
-              onChange={handleActivityInfoChange}
-              className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
-            />
-          </div>
-          <div className="centered-input mb-6">
-            <label htmlFor="venue" className="block text-gray-700 font-bold mb-2">Acitivity's Venue:</label>
-            <select
-              id="venue"
-              value={selectedVenue}
-              onChange={(e) => {
-                setSelectedVenue(e.target.value);
-                // Assuming e.target.value contains the venue id
-                const selectedVenue = venues.find((venue) => venue._id === e.target.value);
-                setSelectedVenueLocation({
-                  city: selectedVenue.location.city,
-                  state: selectedVenue.location.state
-                });
+      <div className="form-page-wrapper">
+        <div className="gallery-form-card">
+          <h2>Host an Art Activity or Exhibition</h2>
+          <p className="text-muted mb-4">
+            Schedule an exhibition, workshop, tour, or artist talk at a registered venue.
+          </p>
 
-                // Assuming you want to set both venueAddress and current_user_id in state
-                setSelectedVenueAddress(selectedVenue.address); // Assuming you have setVenueAddress function
-              }}
-              className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
-            >
-              <option value="" disabled>Select Venue</option>
-              {venues.map(venue => (
-                <option key={venue._id} value={venue._id}>
-                  {venue.name} - ({venue.type_of_venue})
-                </option>
-              ))}
-            </select>
-          </div>
-          {/* <div className="mb-6">
-            <label className="block text-gray-70 font-bold mb-2">Venue:</label>
-            <input
-              id='venue' 
-              type='text' 
-              value={venue} 
-              onChange={handleVenueChange} 
-              className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" 
-            />
-          </div> */}
-          {/* <div className="mb-6">
-            <label className='block text-gray-700 font-bold mb-2'>Timing:</label>
-            <input
-              className='shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline'
-              id='timing'
-              type="text"
-              value={timing}
-              onChange={handleTimingChange}
-            />
-          </div> */}
-      <Accordion>
-        <AccordionSummary className='m-6' expandIcon={<ExpandMoreIcon />}><b>Time Slot</b></AccordionSummary>
-        <AccordionDetails>
-        <RadioGroup
-          aria-labelledby="demo-controlled-radio-buttons-group"
-          name="controlled-radio-buttons-group"
-          value={timing}
-          onChange={handleTimingChange}
-        >
-          <List>
-            {formattedTimeslots.map(value => {
-              return (
-                <ListItem key={value} className='p-0'>
-                  <FormControlLabel value={value} control={<Radio />} label={value} />
-                  {/* <ListItemText primary={value}/> */}
-                </ListItem>
-              );
-            })}
-          </List>
-        </RadioGroup>
-        </AccordionDetails>
-      </Accordion>
-          <div className="centered-input mb-6">
-            <label className='block text-gray-700 font-bold mb-2'>Capacity:</label>
-            <input
-              className='shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline'
-              id='availability'
-              type="text"
-              value={availability}
-              onChange={handleavailabilityNameChange}
-            />
-          </div>
-          <FormControlLabel control={<Checkbox className='bg-purple-600 hover:bg-purple-700 button-center' color='primary' checked={chargeable} onChange={(e) => setChargeable(e.target.checked)}/>} label="Chargable" />
-          
-          <div className="button-center" type="submit">
-              <button className="button main-btn" type="submit" onClick={handleSubmit}>
-                SUBMIT
-              </button>
-
-              {showPopup && <PopupMessage />}
+          <form onSubmit={handleSubmit}>
+            <div className="mb-3">
+              <label htmlFor="activity-name" className="form-label">
+                <strong>Activity Name *</strong>
+              </label>
+              <input
+                id="activity-name"
+                type="text"
+                value={activityName}
+                onChange={(e) => setActivityName(e.target.value)}
+                required
+                placeholder="e.g., Watercolor Landscapes Workshop"
+                className="form-control"
+              />
             </div>
-          {/* <button className='bg-purple-500 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded' type='submit'>Submit</button> */}
-        </form>
+
+            <div className="row g-3 mb-3">
+              <div className="col-md-6">
+                <label htmlFor="activity-category" className="form-label">
+                  <strong>Category</strong>
+                </label>
+                <select
+                  id="activity-category"
+                  className="form-select"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                >
+                  {CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="col-md-6">
+                <label htmlFor="availability" className="form-label">
+                  <strong>Capacity *</strong>
+                </label>
+                <input
+                  id="availability"
+                  type="number"
+                  min={1}
+                  value={availability}
+                  onChange={(e) => setAvailability(e.target.value)}
+                  required
+                  placeholder="25"
+                  className="form-control"
+                />
+              </div>
+            </div>
+
+            <div className="mb-3">
+              <label htmlFor="activity-info" className="form-label">
+                <strong>Description *</strong>
+              </label>
+              <textarea
+                id="activity-info"
+                rows={3}
+                value={activityInfo}
+                onChange={(e) => setActivityInfo(e.target.value)}
+                required
+                placeholder="What will visitors or participants experience?"
+                className="form-control"
+              />
+            </div>
+
+            <div className="mb-3">
+              <label htmlFor="venue" className="form-label">
+                <strong>Venue *</strong>
+              </label>
+              <select
+                id="venue"
+                value={selectedVenue}
+                required
+                onChange={(e) => {
+                  setSelectedVenue(e.target.value);
+                  const found = venues.find((venue) => venue._id === e.target.value);
+                  if (found) {
+                    setSelectedVenueLocation({
+                      city: found.location?.city || "",
+                      state: found.location?.state || "",
+                    });
+                    setSelectedVenueAddress(found.address || "");
+                  }
+                }}
+                className="form-select"
+              >
+                <option value="" disabled>
+                  Select a Venue
+                </option>
+                {venues.map((venue) => (
+                  <option key={venue._id} value={venue._id}>
+                    {venue.name} — ({venue.type_of_venue}, {venue.location?.city}, {venue.location?.state})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="mb-3">
+              <Accordion>
+                <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                  <strong>Time Slot * {timing ? `(${timing})` : ""}</strong>
+                </AccordionSummary>
+                <AccordionDetails>
+                  <RadioGroup value={timing} onChange={(e) => setTiming(e.target.value)}>
+                    <List>
+                      {formattedTimeslots.map((value) => (
+                        <ListItem key={value} className="p-0">
+                          <FormControlLabel value={value} control={<Radio />} label={value} />
+                        </ListItem>
+                      ))}
+                    </List>
+                  </RadioGroup>
+                </AccordionDetails>
+              </Accordion>
+            </div>
+
+            <div className="d-flex align-items-center gap-3 mb-4">
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    color="primary"
+                    checked={chargeable}
+                    onChange={(e) => setChargeable(e.target.checked)}
+                  />
+                }
+                label="Paid / Chargeable Event"
+              />
+              {chargeable && (
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  className="form-control w-auto"
+                  placeholder="Ticket Price ($)"
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value)}
+                />
+              )}
+            </div>
+
+            {errorMessage && <div className="alert alert-danger">{errorMessage}</div>}
+
+            <button className="btn-gallery-primary w-100" type="submit" disabled={submitting}>
+              {submitting ? "Publishing Activity..." : "Publish Activity"}
+            </button>
+          </form>
+        </div>
       </div>
-    </div>
     </div>
   );
 }

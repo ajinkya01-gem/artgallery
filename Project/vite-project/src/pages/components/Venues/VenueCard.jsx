@@ -1,75 +1,40 @@
-
-// import React from 'react';
-// import './VenueCard.css';
-
-// const VenueCard = ({ venue }) => {
-//   return (
-//     <div key={venue._id} className="venue-card">
-//       <div className="venue-header">
-//         <h4>{venue.name}</h4>
-//         <p>{venue.info}</p>
-//       </div>
-//       <div className="venue-details">
-//         <p>
-//           <strong>Address:</strong> {venue.address}
-//         </p>
-//         <p>
-//           <strong>Location:</strong> {`${venue.location.city}, ${venue.location.state}`}
-//         </p>
-//         <p>
-//           <strong>Type of Venue:</strong> {venue.type_of_venue}
-//         </p>
-//         <p>
-//           <strong>Time Slot:</strong> {venue.timeslot.join(', ')}
-//         </p>
-//       </div>
-//       <div className="venue-image">
-//         <img
-//           src={venue.image}
-//           alt={`Image for ${venue.name}`}
-//         />
-//       </div>
-//     </div>
-//   );
-// };
-
-// export default VenueCard;
-
-import React from 'react';
-import './VenueCard.css';
+import "./VenueCard.css";
 
 const VenueCard = ({ venue, onClick }) => {
-  const handleCardClick = () => {
-    if (onClick){
-      onClick(venue);
-    }
-  };
+  const locationText = [venue.location?.city, venue.location?.state].filter(Boolean).join(", ");
+  const exhibitionsCount = venue.exhibitions?.length || 0;
 
   return (
-    <div key={venue._id} className="venue-card" onClick={handleCardClick}>
+    <div className="venue-card" onClick={() => onClick && onClick(venue)}>
       <div className="venue-content">
         <div className="venue-info">
           <div className="venue-header">
-            <h4>{venue.name}</h4>
-            <p>{venue.info}</p>
+            <div className="d-flex align-items-center gap-2 flex-wrap mb-1">
+              <h4 className="mb-0">{venue.name}</h4>
+              <span className="gallery-badge">{venue.type_of_venue}</span>
+              {exhibitionsCount > 0 && (
+                <span className="gallery-badge-subtle">
+                  {exhibitionsCount} {exhibitionsCount === 1 ? "Exhibition" : "Exhibitions"}
+                </span>
+              )}
+            </div>
+            <p className="venue-tagline">{venue.info}</p>
           </div>
           <div className="venue-details">
+            <p><strong>Address:</strong> {venue.address}</p>
+            {locationText && <p><strong>Location:</strong> {locationText}</p>}
+            <p><strong>Capacity:</strong> {venue.num_of_users || 0} / {venue.maxCap}</p>
             <p>
-              <strong>Address:</strong> {venue.address}
-            </p>
-            <p>
-              <strong>Location:</strong> {`${venue.location.city}, ${venue.location.state}`}
-            </p>
-            <p>
-              <strong>Type of Venue:</strong> {venue.type_of_venue}
-            </p>
-            <p>
-              <strong>Time Slot:</strong> {venue.timeslot.join(', ')}
+              <strong>Time Slots:</strong>{" "}
+              {Array.isArray(venue.timeslot) ? venue.timeslot.join(", ") : venue.timeslot}
             </p>
           </div>
         </div>
         <div className="venue-image">
-          <img src={venue.image} alt={`Image for ${venue.name}`} />
+          <img
+            src={venue.image || "/images/art2.jpg"}
+            alt={venue.name}
+          />
         </div>
       </div>
     </div>

@@ -1,55 +1,32 @@
-.venue-card {
-  border: 1px solid #ddd;
-  border-radius: 8px;
+.owner-venue-card {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
   overflow: hidden;
-  padding: 20px;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-  transition: transform 0.3s ease-in-out;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+  display: flex;
+  flex-direction: column;
 }
 
-.venue-card:hover {
-  transform: scale(1.05);
-}
-
-.venue-card .venue-header h4 {
-  font-size: 1.5rem;
-  margin-bottom: 8px;
-}
-
-.venue-card .venue-header p {
-  color: #71c996;
-}
-
-.venue-card .venue-details {
-  margin-top: 10px;
-}
-
-.venue-card .venue-details p {
-  margin-bottom: 5px;
-}
-
-.venue-card .venue-details strong {
-  font-weight: bold;
-  margin-right: 5px;
-}
-
-.venue-card .venue-image {
-  margin-top: 15px;
-}
-
-.venue-card .venue-image img {
+.owner-venue-img {
   width: 100%;
-  height: auto;
-  border-radius: 8px;
+  height: 160px;
+  object-fit: cover;
 }
 
-button {
-  margin-top: 10px; 
-  padding: 10px 20px;
-  background-color: rgb(137, 202, 99);
-  color: white;
-  border: none;
-  border-radius: 5px;
-  cursor: pointer;
-  font-size: 16px;
+.owner-venue-body {
+  padding: 16px;
+}
+
+.owner-venue-body h4 {
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.confirmation-modal {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  padding: 10px;
 }

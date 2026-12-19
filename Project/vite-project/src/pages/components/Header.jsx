@@ -1,54 +1,60 @@
-import {Link, useNavigate} from 'react-router-dom'
-import { useState } from "react";
+import { useContext } from "react";
+import { Link, NavLink } from "react-router-dom";
+import { UserContext } from "./UserContext";
+import { getStoredUser } from "../../api";
+
 function Header() {
+  const { user: contextUser } = useContext(UserContext);
+  const user = contextUser || getStoredUser();
 
-    if (localStorage.getItem('user') == undefined){
-        localStorage.setItem('user', null)
-        console.log("user is undefined")
-    }
-    
-    const user = JSON.parse(localStorage.getItem('user')) || null;
+  return (
+    <header className="site-header">
+      <div className="site-header-inner">
+        <Link to="/" className="brand-link">
+          <img src="/images/logo.JPG" alt="LinCVenue logo" className="brand-logo" />
+          <span className="brand-subtitle">Art Spaces & Exhibitions</span>
+        </Link>
 
-    return (
-        <div className='header'>
-            <Link to="/"><img src='./images/logo.JPG'></img></Link>
-            <div className="header-text">
+        <nav className="header-nav">
+          <NavLink to="/VenueFilter" className={({ isActive }) => (isActive ? "nav-item active" : "nav-item")}>
+            Galleries & Venues
+          </NavLink>
+          <NavLink to="/ActivityFilter" className={({ isActive }) => (isActive ? "nav-item active" : "nav-item")}>
+            Events & Activities
+          </NavLink>
+          <NavLink to="/UserFilter" className={({ isActive }) => (isActive ? "nav-item active" : "nav-item")}>
+            Community
+          </NavLink>
 
-            <Link to="/UserFilter" >Search</Link>&emsp;
-
-            {user ? (
-                <>
-                    <Link to="/messenger">Messenger</Link>&emsp;
-
-                    {/* Conditionally set the link based on user's role */}
-                    <Link to={user.role === 'Venue Owner' ? '/venuedashboard' : '/dashboard'}>
-                    Profile
-                    </Link>
-                    &emsp;
-
-                    <Link to="/logout">Log Out</Link>
-                </>
-                ) : (
-                <>
-                    <Link to="/register">Sign up</Link>&emsp;
-                    <Link to="/login">Sign In</Link>&emsp;
-                </>
-                )}
-            {/* {user ? (
-                <>
-            <Link to="/messenger" >Messenger</Link>&emsp;
-
-            <Link to="/dashboard" >Profile</Link>&emsp;
-
-            <Link to="/logout">Log Out</Link>
-            </>) : (<>
-            <Link to="/register" >Sign up</Link>&emsp;
-
-            <Link to="/login" >Sign In</Link>&emsp;
-
-            </>)} */}
-            </div>
-        </div>
-    );
+          {user ? (
+            <>
+              <NavLink to="/messenger" className={({ isActive }) => (isActive ? "nav-item active" : "nav-item")}>
+                Messenger
+              </NavLink>
+              <NavLink
+                to={user.role === "Venue Owner" ? "/venuedashboard" : "/dashboard"}
+                className={({ isActive }) => (isActive ? "nav-item active" : "nav-item")}
+              >
+                Dashboard
+              </NavLink>
+              <Link to="/logout" className="nav-pill nav-pill-outline">
+                Log Out
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link to="/login" className="nav-item">
+                Sign In
+              </Link>
+              <Link to="/register" className="nav-pill">
+                Sign Up
+              </Link>
+            </>
+          )}
+        </nav>
+      </div>
+    </header>
+  );
 }
+
 export default Header;
